@@ -1,14 +1,29 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Navbar } from './components/Navbar';
-import { Overview } from './pages/Overview';
-import { Greenhouses } from './pages/Greenhouses';
-import { Devices } from './pages/Devices';
-import { Analytics } from './pages/Analytics';
-import { Alerts } from './pages/Alerts';
-import { Recommendations } from './pages/Recommendations';
-import { SystemStatusPage } from './pages/SystemStatus';
 import { api } from './services/api';
+
+// Code-split page components for optimal load performance
+const Overview = lazy(() => import('./pages/Overview').then(m => ({ default: m.Overview })));
+const Greenhouses = lazy(() => import('./pages/Greenhouses').then(m => ({ default: m.Greenhouses })));
+const Devices = lazy(() => import('./pages/Devices').then(m => ({ default: m.Devices })));
+const Analytics = lazy(() => import('./pages/Analytics').then(m => ({ default: m.Analytics })));
+const Alerts = lazy(() => import('./pages/Alerts').then(m => ({ default: m.Alerts })));
+const Recommendations = lazy(() => import('./pages/Recommendations').then(m => ({ default: m.Recommendations })));
+const SystemStatusPage = lazy(() => import('./pages/SystemStatus').then(m => ({ default: m.SystemStatusPage })));
+
+const PageLoadingSkeleton: React.FC = () => (
+  <div className="space-y-6 animate-pulse">
+    <div className="h-8 bg-slate-200 rounded-lg w-1/4"></div>
+    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="h-28 bg-slate-200 rounded-xl"></div>
+      <div className="h-28 bg-slate-200 rounded-xl"></div>
+      <div className="h-28 bg-slate-200 rounded-xl"></div>
+      <div className="h-28 bg-slate-200 rounded-xl"></div>
+    </div>
+    <div className="h-72 bg-slate-200 rounded-xl"></div>
+  </div>
+);
 import {
   Greenhouse,
   Device,
@@ -41,6 +56,71 @@ export const App: React.FC = () => {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [pollInterval, setPollInterval] = useState<number>(5000); // 5 seconds default
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [wsConnected, setWsConnected] = useState<boolean>(false);
+
+  // Live WebSocket Streaming with automatic fallback
+  useEffect(() => {
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const host = window.location.host;
+    const wsUrl = `${protocol}//${host}/api/v1/ws/${selectedGreenhouse}`;
+
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        setWsConnected(true);
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const packet = JSON.parse(event.data);
+          if (packet.type === 'TELEMETRY_UPDATE') {
+            setLatestReading({
+              id: Date.now(),
+              reading_id: packet.device_id,
+              greenhouse_id: packet.greenhouse_id,
+              device_id: packet.device_id,
+              timestamp: packet.timestamp || new Date().toISOString(),
+              temperature: packet.temperature,
+              humidity: packet.humidity,
+              soil_moisture: packet.soil_moisture,
+              light_intensity: packet.light_intensity,
+              soil_ph: packet.soil_ph,
+              ec: packet.ec,
+              is_anomaly: packet.is_anomaly,
+              created_at: packet.timestamp || new Date().toISOString()
+            });
+
+            const timeStr = packet.timestamp ? new Date(packet.timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
+            setTimeseries((prev) => [
+              ...prev.slice(-29),
+              {
+                timestamp: timeStr,
+                temperature: packet.temperature,
+                humidity: packet.humidity,
+                soil_moisture: packet.soil_moisture,
+                light_intensity: packet.light_intensity,
+                soil_ph: packet.soil_ph,
+                ec: packet.ec
+              }
+            ]);
+          }
+        } catch {
+          // ignore
+        }
+      };
+
+      ws.onclose = () => setWsConnected(false);
+      ws.onerror = () => setWsConnected(false);
+    } catch {
+      setWsConnected(false);
+    }
+
+    return () => {
+      if (ws) ws.close();
+    };
+  }, [selectedGreenhouse]);
 
   // Fetch all primary dashboard data
   const fetchData = useCallback(async (isManual: boolean = false) => {
@@ -167,6 +247,7 @@ export const App: React.FC = () => {
           pollInterval={pollInterval}
           setPollInterval={setPollInterval}
           ingestionMode={systemStatus?.ingestion_mode || 'LOCAL'}
+          wsConnected={wsConnected}
         />
 
         {/* Global Error Banner if Backend is Unreachable */}
@@ -185,70 +266,72 @@ export const App: React.FC = () => {
         {/* Page Content Scroll Container */}
         <main className="flex-1 overflow-y-auto p-6 md:p-8">
           <div className="max-w-7xl mx-auto">
-            {activeTab === 'overview' && (
-              <Overview
-                greenhouse={currentGreenhouseObj}
-                latestReading={latestReading}
-                timeseries={timeseries}
-                alerts={alerts}
-                recommendations={recommendations}
-                systemStatus={systemStatus}
-                actuatorSystem={actuatorSystem}
-                diagnostics={diagnostics}
-                onResolveAlert={handleResolveAlert}
-                onToggleActuator={handleToggleActuator}
-                onToggleMode={handleToggleMode}
-                onNavigateTab={setActiveTab}
-              />
-            )}
+            <Suspense fallback={<PageLoadingSkeleton />}>
+              {activeTab === 'overview' && (
+                <Overview
+                  greenhouse={currentGreenhouseObj}
+                  latestReading={latestReading}
+                  timeseries={timeseries}
+                  alerts={alerts}
+                  recommendations={recommendations}
+                  systemStatus={systemStatus}
+                  actuatorSystem={actuatorSystem}
+                  diagnostics={diagnostics}
+                  onResolveAlert={handleResolveAlert}
+                  onToggleActuator={handleToggleActuator}
+                  onToggleMode={handleToggleMode}
+                  onNavigateTab={setActiveTab}
+                />
+              )}
 
-            {activeTab === 'greenhouses' && (
-              <Greenhouses
-                greenhouses={greenhouses}
-                summaries={summaries}
-                onSelectGreenhouse={(code) => {
-                  setSelectedGreenhouse(code);
-                  setActiveTab('overview');
-                }}
-                onRefresh={() => fetchData(true)}
-              />
-            )}
+              {activeTab === 'greenhouses' && (
+                <Greenhouses
+                  greenhouses={greenhouses}
+                  summaries={summaries}
+                  onSelectGreenhouse={(code) => {
+                    setSelectedGreenhouse(code);
+                    setActiveTab('overview');
+                  }}
+                  onRefresh={() => fetchData(true)}
+                />
+              )}
 
-            {activeTab === 'devices' && (
-              <Devices
-                devices={devices}
-                greenhouses={greenhouses}
-                onRefresh={() => fetchData(true)}
-              />
-            )}
+              {activeTab === 'devices' && (
+                <Devices
+                  devices={devices}
+                  greenhouses={greenhouses}
+                  onRefresh={() => fetchData(true)}
+                />
+              )}
 
-            {activeTab === 'analytics' && (
-              <Analytics
-                greenhouseId={selectedGreenhouse}
-                timeseries={timeseries}
-                statistics={statistics}
-                onRefresh={() => fetchData(true)}
-              />
-            )}
+              {activeTab === 'analytics' && (
+                <Analytics
+                  greenhouseId={selectedGreenhouse}
+                  timeseries={timeseries}
+                  statistics={statistics}
+                  onRefresh={() => fetchData(true)}
+                />
+              )}
 
-            {activeTab === 'alerts' && (
-              <Alerts
-                alerts={alerts}
-                onResolveAlert={handleResolveAlert}
-                onRefresh={() => fetchData(true)}
-              />
-            )}
+              {activeTab === 'alerts' && (
+                <Alerts
+                  alerts={alerts}
+                  onResolveAlert={handleResolveAlert}
+                  onRefresh={() => fetchData(true)}
+                />
+              )}
 
-            {activeTab === 'recommendations' && (
-              <Recommendations recommendations={recommendations} />
-            )}
+              {activeTab === 'recommendations' && (
+                <Recommendations recommendations={recommendations} />
+              )}
 
-            {activeTab === 'system' && (
-              <SystemStatusPage
-                status={systemStatus}
-                onRefresh={() => fetchData(true)}
-              />
-            )}
+              {activeTab === 'system' && (
+                <SystemStatusPage
+                  status={systemStatus}
+                  onRefresh={() => fetchData(true)}
+                />
+              )}
+            </Suspense>
           </div>
         </main>
       </div>

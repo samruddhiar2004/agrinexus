@@ -12,6 +12,7 @@ interface NavbarProps {
   pollInterval: number;
   setPollInterval: (val: number) => void;
   ingestionMode: string;
+  wsConnected?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -22,7 +23,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onManualRefresh,
   pollInterval,
   setPollInterval,
-  ingestionMode
+  ingestionMode,
+  wsConnected
 }) => {
   return (
     <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between shadow-xs sticky top-0 z-20">
@@ -63,6 +65,14 @@ export const Navbar: React.FC<NavbarProps> = ({
             </>
           )}
         </div>
+
+        {/* WebSocket Stream Tag */}
+        {wsConnected && (
+          <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>WebSocket Live</span>
+          </div>
+        )}
 
         {/* Polling interval selector */}
         <div className="flex items-center text-xs text-slate-500 gap-1.5 bg-slate-50 px-2 py-1 rounded-md border border-slate-200">

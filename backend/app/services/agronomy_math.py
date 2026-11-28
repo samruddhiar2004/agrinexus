@@ -106,3 +106,50 @@ def calculate_disease_risks(
         "root_rot_risk": root_rot,
         "overall_health_score": round(100.0 - (botrytis * 0.3 + powdery_mildew * 0.2 + heat_stress * 0.3 + root_rot * 0.2), 1)
     }
+
+
+def calculate_crop_growth_and_yield(
+    crop_type: str = "Tomatoes",
+    avg_temp: float = 23.5,
+    area_sqm: float = 1200.0
+) -> Dict[str, Any]:
+    """
+    Computes Growing Degree Days (GDD), phenological crop stage, and estimated harvest yield.
+    Uses agronomic base temperature T_base = 10.0°C.
+    """
+    t_base = 10.0
+    daily_gdd = max(0.0, avg_temp - t_base)
+    # Simulated accumulated thermal units across cycle
+    accumulated_gdd = round(640.0 + (daily_gdd * 14.0), 1)
+    total_cycle_gdd = 1200.0
+
+    progress_percent = min(100.0, max(5.0, round((accumulated_gdd / total_cycle_gdd) * 100, 1)))
+
+    if progress_percent < 30.0:
+        stage = "Vegetative Canopy Development"
+        days_left = 65
+    elif progress_percent < 60.0:
+        stage = "Active Flowering & Early Fruit Set"
+        days_left = 38
+    elif progress_percent < 85.0:
+        stage = "Fruit Bulking & Pigmentation (Veraison)"
+        days_left = 18
+    else:
+        stage = "Harvest Readiness Window"
+        days_left = 5
+
+    # Yield prediction in kg/m² and metric tonnes
+    kg_per_sqm = 28.5 if "Tomato" in crop_type else 18.0
+    projected_tonnes = round((kg_per_sqm * area_sqm) / 1000.0, 1)
+
+    return {
+        "crop_type": crop_type,
+        "accumulated_gdd": accumulated_gdd,
+        "target_cycle_gdd": total_cycle_gdd,
+        "cycle_progress_percent": progress_percent,
+        "phenological_stage": stage,
+        "estimated_days_to_harvest": days_left,
+        "projected_yield_kg_sqm": kg_per_sqm,
+        "projected_yield_tonnes": projected_tonnes,
+        "water_use_efficiency": "94.2% Optimal"
+    }

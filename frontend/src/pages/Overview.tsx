@@ -25,6 +25,7 @@ import {
 import { MetricCard } from '../components/MetricCard';
 import { VpdCard } from '../components/VpdCard';
 import { DiseaseRiskMatrix } from '../components/DiseaseRiskMatrix';
+import { CropForecastCard } from '../components/CropForecastCard';
 import { ActuatorControlPanel } from '../components/ActuatorControlPanel';
 import {
   SensorReading,
@@ -212,10 +213,11 @@ export const Overview: React.FC<OverviewProps> = ({
         />
       </div>
 
-      {/* Advanced Agronomy Diagnostics: VPD & Crop Pathogen Risk */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Advanced Agronomy Diagnostics: VPD, Crop Pathogen Risk & Phenology Forecast */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         <VpdCard vpd={diagnostics?.vpd} />
         <DiseaseRiskMatrix risks={diagnostics?.disease_risks} />
+        <CropForecastCard forecast={diagnostics?.crop_growth_and_yield} />
       </div>
 
       {/* Real-time Multi-Metric Chart */}

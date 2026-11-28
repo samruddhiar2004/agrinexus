@@ -40,18 +40,48 @@ class AgriNexusSimulator:
         greenhouse_id: str = DEFAULT_GREENHOUSE_ID,
         interval: float = DEFAULT_INTERVAL_SECONDS,
         mode: str = INGESTION_MODE,
-        anomaly_mode: str = "none"
+        anomaly_mode: str = "none",
+        batch_mode: bool = False
     ):
         self.backend_url = backend_url
         self.greenhouse_id = greenhouse_id
         self.interval = interval
         self.mode = mode.upper()
         self.anomaly_mode = anomaly_mode if anomaly_mode != "none" else None
+        self.batch_mode = batch_mode
         self.physics = SensorPhysicsModel(greenhouse_id=greenhouse_id)
         self.azure_client = None
 
         if self.mode == "AZURE":
             self._init_azure_client()
+
+    def transmit_batch(self, payloads: List[Dict[str, Any]]) -> bool:
+        """Transmit a batch of telemetry packets in a single request for optimal edge gateway efficiency."""
+        batch_url = self.backend_url.rstrip("/") + "/batch"
+        try:
+            if HAS_REQUESTS:
+                resp = requests.post(batch_url, json=payloads, timeout=5.0)
+                if resp.status_code in [200, 201]:
+                    data = resp.json()
+                    logger.info(
+                        f"🚀 [BATCH INGESTION] Dispatched {data.get('processed_count')} device readings in 1 request. "
+                        f"Alerts: {data.get('total_alerts')}, Recs: {data.get('total_recommendations')}"
+                    )
+                    return True
+                else:
+                    logger.warning(f"Batch ingestion failed: HTTP {resp.status_code} - {resp.text}")
+                    return False
+            else:
+                req = urllib.request.Request(
+                    batch_url,
+                    data=json.dumps(payloads).encode("utf-8"),
+                    headers={"Content-Type": "application/json"}
+                )
+                with urllib.request.urlopen(req, timeout=5.0) as response:
+                    return response.status in [200, 201]
+        except Exception as e:
+            logger.error(f"Batch transmission error: {e}")
+            return False
 
     def _init_azure_client(self):
         """Initialize Azure IoT Hub Device Client if configured."""
@@ -132,6 +162,18 @@ class AgriNexusSimulator:
         if not devices:
             devices = VIRTUAL_DEVICES
 
+        if self.batch_mode and self.mode == "LOCAL":
+            payloads = [
+                self.physics.generate_reading(
+                    device_id=dev["device_id"],
+                    anomaly_mode=self.anomaly_mode
+                )
+                for dev in devices
+            ]
+            if self.transmit_batch(payloads):
+                return len(payloads)
+            return 0
+
         for dev in devices:
             payload = self.physics.generate_reading(
                 device_id=dev["device_id"],
@@ -187,6 +229,7 @@ def main():
     )
     parser.add_argument("--cycles", type=int, default=None, help="Stop after N cycles (default runs indefinitely)")
     parser.add_argument("--single-shot", action="store_true", help="Transmit once and exit")
+    parser.add_argument("--batch", action="store_true", help="Send all device readings in a single high-throughput batch request")
 
     args = parser.parse_args()
 
@@ -197,7 +240,8 @@ def main():
         greenhouse_id=args.greenhouse,
         interval=args.interval,
         mode=args.mode,
-        anomaly_mode=args.anomaly
+        anomaly_mode=args.anomaly,
+        batch_mode=args.batch
     )
     simulator.start(cycles=cycles)
 

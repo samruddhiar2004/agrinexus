@@ -165,6 +165,18 @@ export interface DiseaseRisks {
   overall_health_score: number;
 }
 
+export interface CropGrowthForecast {
+  crop_type: string;
+  accumulated_gdd: number;
+  target_cycle_gdd: number;
+  cycle_progress_percent: number;
+  phenological_stage: string;
+  estimated_days_to_harvest: number;
+  projected_yield_kg_sqm: number;
+  projected_yield_tonnes: number;
+  water_use_efficiency: string;
+}
+
 export interface DiagnosticsResponse {
   greenhouse_id: string;
   latest_observation: {
@@ -175,4 +187,5 @@ export interface DiagnosticsResponse {
   };
   vpd: VpdInfo;
   disease_risks: DiseaseRisks;
+  crop_growth_and_yield?: CropGrowthForecast;
 }

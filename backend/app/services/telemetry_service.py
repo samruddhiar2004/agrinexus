@@ -111,6 +111,31 @@ class TelemetryService:
         db.commit()
         db.refresh(reading)
 
+        # 7. Broadcast over WebSocket streaming channel
+        try:
+            import asyncio
+            from app.api.v1.websocket import ws_manager
+            ws_packet = {
+                "type": "TELEMETRY_UPDATE",
+                "greenhouse_id": reading.greenhouse_id,
+                "device_id": reading.device_id,
+                "timestamp": reading.timestamp.isoformat() if reading.timestamp else None,
+                "temperature": reading.temperature,
+                "humidity": reading.humidity,
+                "soil_moisture": reading.soil_moisture,
+                "light_intensity": reading.light_intensity,
+                "soil_ph": reading.soil_ph,
+                "ec": reading.ec,
+                "is_anomaly": reading.is_anomaly
+            }
+            try:
+                loop = asyncio.get_running_loop()
+                loop.create_task(ws_manager.broadcast(reading.greenhouse_id, ws_packet))
+            except RuntimeError:
+                pass
+        except Exception:
+            pass
+
         return reading, len(alerts), len(recs)
 
     @staticmethod

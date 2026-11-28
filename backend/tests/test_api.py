@@ -1,3 +1,9 @@
+import os
+import sys
+
+# Ensure backend root is on sys.path
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
 from typing import Generator
 from fastapi.testclient import TestClient
 from app.main import app
@@ -208,6 +214,50 @@ def test_telemetry_csv_export(client=None):
     print("✓ test_telemetry_csv_export passed")
 
 
+def test_telemetry_batch_ingestion(client=None):
+    client = client or get_client()
+    payloads = [
+        {
+            "greenhouse_id": "GH-001",
+            "device_id": "TEMP-001",
+            "temperature": 24.2,
+            "humidity": 62.0,
+            "soil_moisture": 55.0,
+            "light_intensity": 12000.0,
+            "soil_ph": 6.5,
+            "ec": 1.4
+        },
+        {
+            "greenhouse_id": "GH-001",
+            "device_id": "SOIL-001",
+            "temperature": 24.0,
+            "humidity": 63.0,
+            "soil_moisture": 54.0,
+            "light_intensity": 11500.0,
+            "soil_ph": 6.4,
+            "ec": 1.4
+        }
+    ]
+    resp = client.post("/api/v1/telemetry/batch", json=payloads)
+    assert resp.status_code == 201
+    data = resp.json()
+    assert data["status"] == "success"
+    assert data["processed_count"] == 2
+    assert len(data["reading_ids"]) == 2
+    print("✓ test_telemetry_batch_ingestion passed")
+
+
+def test_crop_forecast(client=None):
+    client = client or get_client()
+    resp = client.get("/api/v1/actuators/forecast/GH-001")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "phenological_stage" in data
+    assert "accumulated_gdd" in data
+    assert "projected_yield_kg_sqm" in data
+    print("✓ test_crop_forecast passed")
+
+
 if __name__ == "__main__":
     setup_module()
     c = get_client()
@@ -222,6 +272,8 @@ if __name__ == "__main__":
     test_resolve_alert(c)
     test_actuators_and_vpd(c)
     test_telemetry_csv_export(c)
+    test_telemetry_batch_ingestion(c)
+    test_crop_forecast(c)
     print("\n==================================")
-    print("ALL 11 TESTS PASSED SUCCESSFULLY!")
+    print("ALL 13 TESTS PASSED SUCCESSFULLY!")
     print("==================================")

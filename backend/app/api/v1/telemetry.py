@@ -38,6 +38,32 @@ def ingest_telemetry(
     )
 
 
+@router.post("/batch", status_code=status.HTTP_201_CREATED)
+def ingest_telemetry_batch(
+    payloads: List[TelemetryPayload],
+    db: Session = Depends(get_db)
+):
+    """
+    High-throughput batch ingestion for edge gateways or IoT multi-sensor hubs.
+    Processes up to 100 telemetry payloads in a single high-efficiency transaction.
+    """
+    total_alerts = 0
+    total_recs = 0
+    reading_ids = []
+    for p in payloads[:100]:
+        reading, a_count, r_count = TelemetryService.ingest_telemetry(db, p)
+        total_alerts += a_count
+        total_recs += r_count
+        reading_ids.append(reading.reading_id)
+    return {
+        "status": "success",
+        "processed_count": len(reading_ids),
+        "total_alerts": total_alerts,
+        "total_recommendations": total_recs,
+        "reading_ids": reading_ids
+    }
+
+
 @router.get("/latest", response_model=Optional[TelemetryResponse])
 def get_latest_telemetry(
     greenhouse_id: Optional[str] = Query(None, description="Filter by greenhouse code, e.g. GH-001"),

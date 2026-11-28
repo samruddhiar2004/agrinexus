@@ -8,19 +8,24 @@ from app.models.sensor_reading import SensorReading
 from app.models.alert import Alert
 from app.schemas.analytics import SystemStatusResponse, GreenhouseSummary, AnalyticsTimeseriesPoint
 from app.core.config import settings
+from app.utils.cache import cache
 
 
 class AnalyticsService:
     @staticmethod
     def get_system_status(db: Session) -> SystemStatusResponse:
         """Get high-level operational health and inventory metrics."""
+        cached = cache.get("system_status")
+        if cached:
+            return cached
+
         total_gh = db.query(Greenhouse).count()
         total_dev = db.query(Device).count()
         online_dev = db.query(Device).filter(Device.status == "online").count()
         active_alerts = db.query(Alert).filter(Alert.status == "ACTIVE").count()
         total_readings = db.query(SensorReading).count()
 
-        return SystemStatusResponse(
+        result = SystemStatusResponse(
             status="healthy",
             version=settings.VERSION,
             environment=settings.ENVIRONMENT,
@@ -32,10 +37,16 @@ class AnalyticsService:
             active_alerts=active_alerts,
             total_readings=total_readings
         )
+        cache.set("system_status", result, ttl_seconds=3.0)
+        return result
 
     @staticmethod
     def get_greenhouses_summary(db: Session) -> List[GreenhouseSummary]:
         """Get all greenhouses with their current microclimate status and alert load."""
+        cached = cache.get("gh_summaries")
+        if cached:
+            return cached
+
         greenhouses = db.query(Greenhouse).all()
         summaries: List[GreenhouseSummary] = []
 
@@ -75,6 +86,7 @@ class AnalyticsService:
                 active_alerts_count=active_alerts
             ))
 
+        cache.set("gh_summaries", summaries, ttl_seconds=3.0)
         return summaries
 
     @staticmethod

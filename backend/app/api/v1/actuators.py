@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.sensor_reading import SensorReading
+from app.models.greenhouse import Greenhouse
 from app.services.actuator_service import ActuatorService
-from app.services.agronomy_math import calculate_vpd, calculate_disease_risks
+from app.services.agronomy_math import calculate_vpd, calculate_disease_risks, calculate_crop_growth_and_yield
 
 router = APIRouter(prefix="/actuators", tags=["Actuators & Microclimate Control"])
 
@@ -74,8 +75,13 @@ def get_vpd_and_disease_diagnostics(
     hum = latest.humidity if latest else 65.0
     moist = latest.soil_moisture if latest else 55.0
 
+    gh = db.query(Greenhouse).filter(Greenhouse.code == greenhouse_id).first()
+    crop_type = gh.crop_type if gh and gh.crop_type else "Heirloom Tomatoes"
+    area_sqm = gh.area_sqm if gh and gh.area_sqm else 1200.0
+
     vpd_info = calculate_vpd(temp, hum)
     disease_info = calculate_disease_risks(temp, hum, moist)
+    crop_growth = calculate_crop_growth_and_yield(crop_type=crop_type, avg_temp=temp, area_sqm=area_sqm)
 
     return {
         "greenhouse_id": greenhouse_id,
@@ -86,5 +92,29 @@ def get_vpd_and_disease_diagnostics(
             "timestamp": latest.timestamp.isoformat() if latest and latest.timestamp else None
         },
         "vpd": vpd_info,
-        "disease_risks": disease_info
+        "disease_risks": disease_info,
+        "crop_growth_and_yield": crop_growth
     }
+
+
+@router.get("/forecast/{greenhouse_id}")
+def get_crop_forecast(
+    greenhouse_id: str = "GH-001",
+    db: Session = Depends(get_db)
+):
+    """
+    Dedicated endpoint for Crop Phenology and Harvest Projections using GDD & agronomic models.
+    """
+    latest = (
+        db.query(SensorReading)
+        .filter(SensorReading.greenhouse_id == greenhouse_id)
+        .order_by(SensorReading.timestamp.desc())
+        .first()
+    )
+    temp = latest.temperature if latest else 24.0
+
+    gh = db.query(Greenhouse).filter(Greenhouse.code == greenhouse_id).first()
+    crop_type = gh.crop_type if gh and gh.crop_type else "Heirloom Tomatoes"
+    area_sqm = gh.area_sqm if gh and gh.area_sqm else 1200.0
+
+    return calculate_crop_growth_and_yield(crop_type=crop_type, avg_temp=temp, area_sqm=area_sqm)

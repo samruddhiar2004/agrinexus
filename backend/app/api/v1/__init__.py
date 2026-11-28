@@ -7,6 +7,7 @@ from app.api.v1.recommendations import router as recommendations_router
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.system import router as system_router
 from app.api.v1.actuators import router as actuators_router
+from app.api.v1.websocket import router as ws_router
 
 api_router = APIRouter()
 api_router.include_router(greenhouse_router)
@@ -17,3 +18,4 @@ api_router.include_router(recommendations_router)
 api_router.include_router(analytics_router)
 api_router.include_router(system_router)
 api_router.include_router(actuators_router)
+api_router.include_router(ws_router)
