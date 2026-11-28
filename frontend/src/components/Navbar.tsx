@@ -1,6 +1,7 @@
 import React from 'react';
-import { RefreshCw, Cloud, Server, ChevronDown } from 'lucide-react';
+import { RefreshCw, Cloud, Server, ChevronDown, Download } from 'lucide-react';
 import { Greenhouse } from '../types';
+import { api } from '../services/api';
 
 interface NavbarProps {
   greenhouses: Greenhouse[];
@@ -77,6 +78,17 @@ export const Navbar: React.FC<NavbarProps> = ({
             <option value={0}>Paused</option>
           </select>
         </div>
+
+        {/* Export CSV Button */}
+        <a
+          href={api.getExportCsvUrl(selectedGreenhouse)}
+          download
+          className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 transition-colors shadow-2xs"
+          title="Export Telemetry as RFC 4180 CSV"
+        >
+          <Download className="h-3.5 w-3.5 text-slate-500" />
+          <span>Export CSV</span>
+        </a>
 
         {/* Manual Refresh Button */}
         <button

@@ -95,6 +95,19 @@ class TelemetryService:
         alerts = AlertService.evaluate_reading(db, reading)
         recs = RecommendationService.evaluate_reading(db, reading)
 
+        # 6. Evaluate Closed-Loop Actuator Automations
+        try:
+            from app.services.actuator_service import ActuatorService
+            ActuatorService.evaluate_auto_rules(
+                greenhouse_id=payload.greenhouse_id,
+                temp=payload.temperature,
+                humidity=payload.humidity,
+                moisture=payload.soil_moisture,
+                lux=payload.light_intensity
+            )
+        except Exception as act_err:
+            logger.warning(f"Failed to evaluate actuator auto rules: {act_err}")
+
         db.commit()
         db.refresh(reading)
 

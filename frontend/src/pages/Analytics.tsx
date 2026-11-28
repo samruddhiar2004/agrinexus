@@ -9,7 +9,9 @@ import {
   Legend,
   ResponsiveContainer
 } from 'recharts';
+import { Download } from 'lucide-react';
 import { TimeseriesPoint, TelemetryStatistics } from '../types';
+import { api } from '../services/api';
 
 interface AnalyticsProps {
   greenhouseId: string;
@@ -43,8 +45,18 @@ export const Analytics: React.FC<AnalyticsProps> = ({
       {/* Header & Metric Tabs */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">Environmental & Soil Sensor Analytics</h1>
-          <p className="text-xs text-slate-500">
+          <div className="flex items-center gap-3">
+            <h1 className="text-xl font-bold text-slate-900">Environmental & Soil Sensor Analytics</h1>
+            <a
+              href={api.getExportCsvUrl(greenhouseId)}
+              download
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+            >
+              <Download className="h-3 w-3" />
+              <span>Export CSV</span>
+            </a>
+          </div>
+          <p className="text-xs text-slate-500 mt-1">
             Microclimate trends, diurnal oscillation patterns, and historical statistics for {greenhouseId}.
           </p>
         </div>

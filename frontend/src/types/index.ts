@@ -133,3 +133,46 @@ export interface TimeseriesPoint {
   soil_ph?: number;
   ec?: number;
 }
+
+export interface Actuator {
+  id: string;
+  name: string;
+  type: string;
+  state: 'ON' | 'OFF' | 'OPEN' | 'CLOSED' | 'DEPLOYED' | 'RETRACTED';
+  auto_rule: string;
+  last_switched: string;
+}
+
+export interface ActuatorSystem {
+  mode: 'AUTO' | 'MANUAL';
+  actuators: Actuator[];
+}
+
+export interface VpdInfo {
+  vpd_kpa: number | null;
+  status: string;
+  label: string;
+  transpiration_rate: string;
+  vp_sat?: number;
+  vp_air?: number;
+}
+
+export interface DiseaseRisks {
+  botrytis_risk: number;
+  powdery_mildew_risk: number;
+  heat_stress_risk: number;
+  root_rot_risk: number;
+  overall_health_score: number;
+}
+
+export interface DiagnosticsResponse {
+  greenhouse_id: string;
+  latest_observation: {
+    temperature?: number;
+    humidity?: number;
+    soil_moisture?: number;
+    timestamp?: string;
+  };
+  vpd: VpdInfo;
+  disease_risks: DiseaseRisks;
+}

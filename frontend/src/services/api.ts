@@ -8,7 +8,10 @@ import {
   TelemetryStatistics,
   SystemStatus,
   GreenhouseSummary,
-  TimeseriesPoint
+  TimeseriesPoint,
+  ActuatorSystem,
+  Actuator,
+  DiagnosticsResponse
 } from '../types';
 
 const API_BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || '/api/v1';
@@ -134,5 +137,47 @@ export const api = {
   getSystemStatus: async (): Promise<SystemStatus> => {
     const res = await apiClient.get<SystemStatus>('/system/status');
     return res.data;
+  },
+
+  // Actuators & Automation
+  getActuators: async (greenhouseId: string = 'GH-001'): Promise<ActuatorSystem> => {
+    const res = await apiClient.get<ActuatorSystem>('/actuators', {
+      params: { greenhouse_id: greenhouseId }
+    });
+    return res.data;
+  },
+
+  toggleActuator: async (
+    actuatorId: string,
+    greenhouseId: string = 'GH-001',
+    targetState?: string
+  ): Promise<{ status: string; actuator: Actuator }> => {
+    const res = await apiClient.post(`/actuators/${actuatorId}/toggle`, {
+      greenhouse_id: greenhouseId,
+      target_state: targetState
+    });
+    return res.data;
+  },
+
+  setActuatorMode: async (
+    greenhouseId: string = 'GH-001',
+    mode: 'AUTO' | 'MANUAL'
+  ): Promise<{ status: string; mode: string }> => {
+    const res = await apiClient.post('/actuators/mode', {
+      greenhouse_id: greenhouseId,
+      mode
+    });
+    return res.data;
+  },
+
+  getVpdDiseaseDiagnostics: async (greenhouseId: string = 'GH-001'): Promise<DiagnosticsResponse> => {
+    const res = await apiClient.get<DiagnosticsResponse>('/actuators/diagnostics/vpd-disease-risk', {
+      params: { greenhouse_id: greenhouseId }
+    });
+    return res.data;
+  },
+
+  getExportCsvUrl: (greenhouseId: string = 'GH-001', limit: number = 500): string => {
+    return `${API_BASE_URL}/telemetry/export?greenhouse_id=${greenhouseId}&limit=${limit}`;
   }
 };

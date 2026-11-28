@@ -175,6 +175,39 @@ def test_resolve_alert(client=None):
     print("✓ test_resolve_alert passed")
 
 
+def test_actuators_and_vpd(client=None):
+    client = client or get_client()
+    # 1. Fetch Actuators
+    act_resp = client.get("/api/v1/actuators?greenhouse_id=GH-001")
+    assert act_resp.status_code == 200
+    data = act_resp.json()
+    assert "actuators" in data
+    assert len(data["actuators"]) >= 4
+
+    # 2. Toggle Fan
+    toggle_resp = client.post("/api/v1/actuators/FANS_01/toggle", json={"greenhouse_id": "GH-001"})
+    assert toggle_resp.status_code == 200
+    assert toggle_resp.json()["status"] == "success"
+
+    # 3. Diagnostics (VPD & Disease risks)
+    diag_resp = client.get("/api/v1/actuators/diagnostics/vpd-disease-risk?greenhouse_id=GH-001")
+    assert diag_resp.status_code == 200
+    diag = diag_resp.json()
+    assert "vpd" in diag
+    assert "disease_risks" in diag
+    assert "vpd_kpa" in diag["vpd"]
+    print("✓ test_actuators_and_vpd passed")
+
+
+def test_telemetry_csv_export(client=None):
+    client = client or get_client()
+    export_resp = client.get("/api/v1/telemetry/export?greenhouse_id=GH-001&limit=50")
+    assert export_resp.status_code == 200
+    assert "text/csv" in export_resp.headers.get("content-type", "")
+    assert "Reading_ID" in export_resp.text
+    print("✓ test_telemetry_csv_export passed")
+
+
 if __name__ == "__main__":
     setup_module()
     c = get_client()
@@ -187,6 +220,8 @@ if __name__ == "__main__":
     test_telemetry_high_temperature_alert_trigger(c)
     test_telemetry_low_soil_moisture_irrigation_recommendation(c)
     test_resolve_alert(c)
-    print("\n================================")
-    print("ALL 9 TESTS PASSED SUCCESSFULLY!")
-    print("================================")
+    test_actuators_and_vpd(c)
+    test_telemetry_csv_export(c)
+    print("\n==================================")
+    print("ALL 11 TESTS PASSED SUCCESSFULLY!")
+    print("==================================")

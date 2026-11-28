@@ -1,6 +1,9 @@
 from datetime import datetime
+import io
+import csv
 from typing import List, Optional
 from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -75,3 +78,58 @@ def get_telemetry_statistics(
 ):
     """Compute min, max, average, and latest metrics across sensor parameters for a sliding window."""
     return TelemetryService.compute_statistics(db, greenhouse_id=greenhouse_id, period_hours=hours)
+
+
+@router.get("/export")
+def export_telemetry_csv(
+    greenhouse_id: str = Query("GH-001"),
+    limit: int = Query(500, ge=1, le=5000),
+    db: Session = Depends(get_db)
+):
+    """Export historical telemetry observations as an RFC 4180 CSV document."""
+    readings = TelemetryService.get_historical_readings(
+        db,
+        greenhouse_id=greenhouse_id,
+        limit=limit
+    )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "Reading_ID",
+        "Timestamp_UTC",
+        "Greenhouse_ID",
+        "Device_ID",
+        "Temperature_C",
+        "Humidity_Percent",
+        "Soil_Moisture_Percent",
+        "Light_Lux",
+        "Soil_pH",
+        "Conductivity_mS_cm",
+        "Is_Anomaly",
+        "Anomaly_Notes"
+    ])
+
+    for r in readings:
+        writer.writerow([
+            r.reading_id,
+            r.timestamp.isoformat() if r.timestamp else "",
+            r.greenhouse_id,
+            r.device_id,
+            r.temperature,
+            r.humidity,
+            r.soil_moisture,
+            r.light_intensity,
+            r.soil_ph,
+            r.ec,
+            r.is_anomaly,
+            r.anomaly_notes or ""
+        ])
+
+    csv_data = output.getvalue()
+    filename = f"agrinexus_telemetry_{greenhouse_id}_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.csv"
+    return Response(
+        content=csv_data,
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )

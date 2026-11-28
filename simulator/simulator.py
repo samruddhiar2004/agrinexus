@@ -101,10 +101,11 @@ class AgriNexusSimulator:
                     recs = data.get("recommendations_triggered", 0)
                     alert_tag = f" 🚨 [{alerts} ALERTS]" if alerts > 0 else ""
                     rec_tag = f" 💡 [{recs} RECS]" if recs > 0 else ""
+                    vpd = self.physics.get_vpd(payload['temperature'] or 24.0, payload['humidity'] or 60.0)
                     logger.info(
                         f"🌱 [LOCAL API] {payload['device_id']} -> {payload['greenhouse_id']} | "
                         f"Temp={payload['temperature']}°C Hum={payload['humidity']}% Moist={payload['soil_moisture']}% "
-                        f"pH={payload['soil_ph']} EC={payload['ec']} Lux={payload['light_intensity']}{alert_tag}{rec_tag}"
+                        f"VPD={vpd}kPa pH={payload['soil_ph']} EC={payload['ec']} Lux={payload['light_intensity']}{alert_tag}{rec_tag}"
                     )
                     return True
                 else:

@@ -18,7 +18,9 @@ import {
   TelemetryStatistics,
   SystemStatus,
   GreenhouseSummary,
-  TimeseriesPoint
+  TimeseriesPoint,
+  ActuatorSystem,
+  DiagnosticsResponse
 } from './types';
 
 export const App: React.FC = () => {
@@ -33,6 +35,8 @@ export const App: React.FC = () => {
   const [statistics, setStatistics] = useState<TelemetryStatistics | null>(null);
   const [summaries, setSummaries] = useState<GreenhouseSummary[]>([]);
   const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
+  const [actuatorSystem, setActuatorSystem] = useState<ActuatorSystem | null>(null);
+  const [diagnostics, setDiagnostics] = useState<DiagnosticsResponse | null>(null);
 
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [pollInterval, setPollInterval] = useState<number>(5000); // 5 seconds default
@@ -65,17 +69,21 @@ export const App: React.FC = () => {
       if (sumResp.status === 'fulfilled') setSummaries(sumResp.value);
 
       // 2. Real-time telemetry, alerts, and recommendations
-      const [latestRes, tsRes, alertsRes, recsRes] = await Promise.allSettled([
+      const [latestRes, tsRes, alertsRes, recsRes, actRes, diagRes] = await Promise.allSettled([
         api.getLatestTelemetry(selectedGreenhouse),
         api.getTimeseriesAnalytics(selectedGreenhouse, 30),
         api.getActiveAlerts(selectedGreenhouse),
-        api.getRecommendations(selectedGreenhouse)
+        api.getRecommendations(selectedGreenhouse),
+        api.getActuators(selectedGreenhouse),
+        api.getVpdDiseaseDiagnostics(selectedGreenhouse)
       ]);
 
       if (latestRes.status === 'fulfilled') setLatestReading(latestRes.value);
       if (tsRes.status === 'fulfilled') setTimeseries(tsRes.value);
       if (alertsRes.status === 'fulfilled') setAlerts(alertsRes.value);
       if (recsRes.status === 'fulfilled') setRecommendations(recsRes.value);
+      if (actRes.status === 'fulfilled') setActuatorSystem(actRes.value);
+      if (diagRes.status === 'fulfilled') setDiagnostics(diagRes.value);
     } catch (err: any) {
       console.error('Data sync failed:', err);
       setErrorMsg('Could not reach backend API at http://localhost:8000. Is FastAPI server running?');
@@ -106,6 +114,33 @@ export const App: React.FC = () => {
       fetchData(false);
     } catch (err) {
       alert(`Failed to resolve alert: ${err}`);
+    }
+  };
+
+  const handleToggleActuator = async (actuatorId: string) => {
+    try {
+      const res = await api.toggleActuator(actuatorId, selectedGreenhouse);
+      if (res.status === 'success' && actuatorSystem) {
+        setActuatorSystem({
+          ...actuatorSystem,
+          actuators: actuatorSystem.actuators.map((a) =>
+            a.id === actuatorId ? res.actuator : a
+          )
+        });
+      }
+    } catch (err) {
+      alert(`Actuator toggle failed: ${err}`);
+    }
+  };
+
+  const handleToggleMode = async (mode: 'AUTO' | 'MANUAL') => {
+    try {
+      await api.setActuatorMode(selectedGreenhouse, mode);
+      if (actuatorSystem) {
+        setActuatorSystem({ ...actuatorSystem, mode });
+      }
+    } catch (err) {
+      alert(`Mode switch failed: ${err}`);
     }
   };
 
@@ -158,7 +193,11 @@ export const App: React.FC = () => {
                 alerts={alerts}
                 recommendations={recommendations}
                 systemStatus={systemStatus}
+                actuatorSystem={actuatorSystem}
+                diagnostics={diagnostics}
                 onResolveAlert={handleResolveAlert}
+                onToggleActuator={handleToggleActuator}
+                onToggleMode={handleToggleMode}
                 onNavigateTab={setActiveTab}
               />
             )}

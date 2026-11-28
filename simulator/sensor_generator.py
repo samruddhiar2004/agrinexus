@@ -18,6 +18,12 @@ class SensorPhysicsModel:
         self.current_ec = 1.45
         self.irrigation_active = False
 
+    def get_vpd(self, temp: float, hum: float) -> float:
+        """Calculate Vapor Pressure Deficit in kPa."""
+        vp_sat = 0.61078 * math.exp((17.27 * temp) / (temp + 237.3))
+        vp_air = vp_sat * (hum / 100.0)
+        return round(max(0.0, vp_sat - vp_air), 2)
+
     def generate_reading(
         self,
         device_id: str,

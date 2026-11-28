@@ -23,13 +23,18 @@ import {
   Legend
 } from 'recharts';
 import { MetricCard } from '../components/MetricCard';
+import { VpdCard } from '../components/VpdCard';
+import { DiseaseRiskMatrix } from '../components/DiseaseRiskMatrix';
+import { ActuatorControlPanel } from '../components/ActuatorControlPanel';
 import {
   SensorReading,
   Alert,
   Recommendation,
   TimeseriesPoint,
   SystemStatus,
-  Greenhouse
+  Greenhouse,
+  ActuatorSystem,
+  DiagnosticsResponse
 } from '../types';
 
 interface OverviewProps {
@@ -39,7 +44,11 @@ interface OverviewProps {
   alerts: Alert[];
   recommendations: Recommendation[];
   systemStatus?: SystemStatus | null;
+  actuatorSystem?: ActuatorSystem | null;
+  diagnostics?: DiagnosticsResponse | null;
   onResolveAlert: (alertId: string) => void;
+  onToggleActuator: (actuatorId: string) => void;
+  onToggleMode: (mode: 'AUTO' | 'MANUAL') => void;
   onNavigateTab: (tab: string) => void;
 }
 
@@ -50,7 +59,11 @@ export const Overview: React.FC<OverviewProps> = ({
   alerts,
   recommendations,
   systemStatus,
+  actuatorSystem,
+  diagnostics,
   onResolveAlert,
+  onToggleActuator,
+  onToggleMode,
   onNavigateTab
 }) => {
   // Determine metric statuses based on thresholds
@@ -199,6 +212,12 @@ export const Overview: React.FC<OverviewProps> = ({
         />
       </div>
 
+      {/* Advanced Agronomy Diagnostics: VPD & Crop Pathogen Risk */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <VpdCard vpd={diagnostics?.vpd} />
+        <DiseaseRiskMatrix risks={diagnostics?.disease_risks} />
+      </div>
+
       {/* Real-time Multi-Metric Chart */}
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-xs">
         <div className="flex items-center justify-between mb-4">
@@ -285,6 +304,14 @@ export const Overview: React.FC<OverviewProps> = ({
           )}
         </div>
       </div>
+
+      {/* Autonomous Mechanical Actuators & Microclimate Controls */}
+      <ActuatorControlPanel
+        actuatorSystem={actuatorSystem}
+        greenhouseId={greenhouse?.code || 'GH-001'}
+        onToggleActuator={onToggleActuator}
+        onToggleMode={onToggleMode}
+      />
 
       {/* Lower Split Grid: Active Alerts & Agricultural Recommendations */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

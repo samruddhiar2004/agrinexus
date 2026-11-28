@@ -9,6 +9,21 @@
 
 ---
 
+## 🌟 Advanced Precision Agriculture Features (v1.2.0 Upgrade)
+
+- **Vapor Pressure Deficit (VPD) Telemetry**: Computes agronomic VPD in kilopascals (kPa) from temperature and relative humidity using the Tetens equation, determining real-time transpiration drive and stomatal stress.
+- **Multi-Vector Crop Pathogen Risk Index**: Continuous epidemiological risk modeling for **Botrytis cinerea (Gray Mold)**, **Powdery Mildew**, **Heat Stress / Tipburn**, and **Rootzone Hypoxia (Pythium)**.
+- **Autonomous Closed-Loop Actuator Controls**: Real-time management of greenhouse physical equipment:
+  - *Exhaust & Circulation Fans* (`FANS_01`)
+  - *Precision Drip Fertigation Solenoid* (`VALVE_IRR_01`)
+  - *Evaporative Misting / Fogging Nozzles* (`MIST_01`)
+  - *Retractable Thermal & Optical Screen* (`SHADE_01`)
+  - *Supplemental Horticultural LED Lighting* (`LED_GROW_01`)
+  - Autonomous (AUTO) mode automatically executes recommendations, with a Manual Override mode for human operators.
+- **RFC 4180 CSV Telemetry Export**: One-click download of timestamped environmental sensor audits for record-keeping and regulatory compliance.
+
+---
+
 ## 🏗 Architecture & Dual-Ingestion Pipeline
 
 AgriNexus natively supports two ingestion modes:
@@ -20,8 +35,8 @@ AgriNexus natively supports two ingestion modes:
 
 ## 📦 Directory Structure
 
-- `backend/` — FastAPI REST API, SQLAlchemy 2.0 ORM, Pydantic v2 schemas, Alembic migrations, Alert & Recommendation Engines.
-- `frontend/` — React 18, Vite, TypeScript, Tailwind CSS, Recharts analytics, Lucide icons.
+- `backend/` — FastAPI REST API, SQLAlchemy 2.0 ORM, Pydantic v2 schemas, Alembic migrations, Alert, Recommendation, Actuator & VPD Engines.
+- `frontend/` — React 18, Vite, TypeScript, Tailwind CSS, Recharts analytics, Lucide icons, live VPD gauges, disease risk matrices, and actuator controls.
 - `simulator/` — Python IoT virtual sensor simulator with realistic diurnal physics, drift models, and anomaly injection.
 - `infrastructure/` — Azure Bicep IaC modules, Azure CLI automation scripts, architecture diagrams, and deployment guides.
 - `docker-compose.yml` — Multi-container orchestration (FastAPI, React, PostgreSQL, IoT Simulator).
