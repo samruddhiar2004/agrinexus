@@ -1,0 +1,77 @@
+from datetime import datetime
+from typing import List, Optional
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.schemas.telemetry import (
+    TelemetryPayload,
+    TelemetryResponse,
+    TelemetryIngestionResult,
+    TelemetryStatistics
+)
+from app.services.telemetry_service import TelemetryService
+
+router = APIRouter(prefix="/telemetry", tags=["Telemetry"])
+
+
+@router.post("", response_model=TelemetryIngestionResult, status_code=status.HTTP_201_CREATED)
+def ingest_telemetry(
+    payload: TelemetryPayload,
+    db: Session = Depends(get_db)
+):
+    """
+    Ingest real-time microclimate and soil sensor telemetry.
+    Supports both Direct Local Ingestion and Azure IoT Hub processing pipelines.
+    Runs automated threshold evaluations, flags anomalies, and registers active alerts.
+    """
+    reading, alerts_count, recs_count = TelemetryService.ingest_telemetry(db, payload)
+    return TelemetryIngestionResult(
+        status="success",
+        reading_id=reading.reading_id,
+        alerts_triggered=alerts_count,
+        recommendations_triggered=recs_count,
+        message=f"Telemetry recorded. {alerts_count} alert(s) evaluated, {recs_count} recommendation(s) generated."
+    )
+
+
+@router.get("/latest", response_model=Optional[TelemetryResponse])
+def get_latest_telemetry(
+    greenhouse_id: Optional[str] = Query(None, description="Filter by greenhouse code, e.g. GH-001"),
+    device_id: Optional[str] = Query(None, description="Filter by device ID, e.g. SOIL-001"),
+    db: Session = Depends(get_db)
+):
+    """Fetch the latest telemetry packet recorded for a specific greenhouse or device."""
+    return TelemetryService.get_latest_reading(db, greenhouse_id=greenhouse_id, device_id=device_id)
+
+
+@router.get("/history", response_model=List[TelemetryResponse])
+def get_telemetry_history(
+    greenhouse_id: Optional[str] = Query(None, description="Filter by greenhouse code"),
+    device_id: Optional[str] = Query(None, description="Filter by device ID"),
+    start_time: Optional[datetime] = Query(None, description="ISO timestamp start filter"),
+    end_time: Optional[datetime] = Query(None, description="ISO timestamp end filter"),
+    limit: int = Query(50, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db)
+):
+    """Retrieve chronologically sorted historical sensor readings with pagination."""
+    return TelemetryService.get_historical_readings(
+        db,
+        greenhouse_id=greenhouse_id,
+        device_id=device_id,
+        start_time=start_time,
+        end_time=end_time,
+        limit=limit,
+        offset=offset
+    )
+
+
+@router.get("/statistics", response_model=TelemetryStatistics)
+def get_telemetry_statistics(
+    greenhouse_id: str = Query("GH-001", description="Greenhouse code"),
+    hours: int = Query(24, ge=1, le=720, description="Window size in hours"),
+    db: Session = Depends(get_db)
+):
+    """Compute min, max, average, and latest metrics across sensor parameters for a sliding window."""
+    return TelemetryService.compute_statistics(db, greenhouse_id=greenhouse_id, period_hours=hours)
